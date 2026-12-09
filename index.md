@@ -23,7 +23,7 @@ title: FR3 桌面重物拖动研究汇报
 
 <nav class="report-nav" aria-label="汇报目录">
   <a href="#question">认识任务</a>
-  <a href="#system">项目目录</a>
+  <a href="#system">汇报路线</a>
   <a href="#baseline">基础绕行</a>
   <a href="#configuration">关节规划</a>
   <a href="#static">重物过门</a>
@@ -39,28 +39,16 @@ title: FR3 桌面重物拖动研究汇报
 
 **MuJoCo** 是这项研究使用的物理仿真器。它根据关节运动计算物体和桌面间的接触与摩擦，可以看到方块是否跟着夹爪走、有没有撞到障碍。封面就是仿真中的实验台。这里首先验证仿真里能做到什么，再把相关能力分项带到实物台架。
 
-整个项目沿着四个问题展开。先让方块绕过静止障碍，再解决手臂关节如何配合。换成更重的方块后，研究受力和窄门通行。最后让桌面上的障碍物动起来，验证机械臂能否边拖边避让。
+<h2 id="system">汇报路线</h2>
 
-<h2 id="system">项目目录与阅读顺序</h2>
-
-先从下表认识原实验工程。每个研究目录都有 `README.md`，用于说明实验问题、运行入口和已记录的结果。现场汇报可以依次点击下面四个阶段。
+先让轻载方块绕过静止障碍，再逐步增加关节运动、重物受力和移动障碍的约束。这样可以区分问题出在路线选择、手臂动作，还是夹持与接触。
 
 <div class="study-route" aria-label="项目研究路线">
-  <a href="#baseline"><strong>01 · 基础绕行</strong><span>方块从哪儿走？</span></a>
-  <a href="#configuration"><strong>02 · 关节规划</strong><span>手臂怎样跟着走？</span></a>
-  <a href="#static"><strong>03 · 重物过门</strong><span>怎样夹稳并转向？</span></a>
-  <a href="#dynamic"><strong>04 · 移动避障</strong><span>路径突然被挡怎么办？</span></a>
+  <a href="#baseline"><strong>01 · 基础绕行</strong><span>轻载方块能否绕过桌面上的障碍？</span></a>
+  <a href="#configuration"><strong>02 · 关节规划</strong><span>夹爪沿路线前进时，手臂和肘部怎样配合？</span></a>
+  <a href="#static"><strong>03 · 重物过门</strong><span>怎样夹稳 3 kg 方块并转向通过窄门？</span></a>
+  <a href="#dynamic"><strong>04 · 移动避障</strong><span>有障碍物突然横穿时，什么时候该停、什么时候该退？</span></a>
 </div>
-
-| 原项目目录 | 为什么要有这个目录 | 从哪里看起 |
-| --- | --- | --- |
-| `drag_baseline/` | 搭起机械臂、夹爪、桌面和障碍物，先验证轻载在固定朝向下能否绕过去 | `README.md` 看任务和场景，`run_baseline.py` 是基线入口 |
-| `drag_configuration_study/` | 对同一条夹爪路线，比较怎样选整只手臂的姿态，避免肘部卡住或关节突然跳变 | `README.md` 看对照结果，`docs/IKLINK.md` 看多种姿态的选择方法 |
-| `heavy_drag_study/` | 换成 3 kg 方块，研究桌面承重、夹爪施力、过窄门以及更换障碍布局后的表现 | `README.md` 写了首轮直线受力试验，`run_force_trial.py` 是该试验入口 |
-| `dynamic_drag_study/` | 让障碍物动起来，研究沿当前路线的提前减速、停靠和退让 | `README.md` 看整体思路，`scripts/run_d2_ablation.py` 运行四种策略对照 |
-| `rerun_recordings/` | 保存几个历史仿真回放。用 Rerun 查看三维运动，并把同一时刻的受力和距离曲线对起来 | 早期直门、斜门和十障碍走廊的 `.rrd` 文件 |
-
-有的目录把参数放在 `configs/`、源码放在 `src/`，生成的记录放在 `outputs/`。静态重物的完整实验输出主要在 Xshell 所连的服务器上。本页用项目的归档复核说明、已有图件和本地可核对的动态数据来讲解。
 
 <h2 id="baseline">第一步 · 让轻载方块学会绕行</h2>
 
@@ -163,7 +151,7 @@ title: FR3 桌面重物拖动研究汇报
 
 想象方块正被拖向窄门，此时另一个物体从侧面横穿。只要提前慢一点，方块就可以等它过去再进入门口。若障碍物启动较晚、正要经过方块的现有位置，机械臂可能需要先把方块沿刚走过的路拉回一小段。
 
-动态目录先搭建会横穿、停留等移动障碍场景，再加入沿原路线提前调速，最后加入安全停靠和退让。这最后一轮方法在项目里叫 **D2**。它调整**什么时候经过这条路上的哪一点**，所以叫**路径—时间调速**。原路线和重物拖动的力位反馈继续使用。
+动态试验先让障碍物横穿或短暂停留，再验证沿原路线提前调速，最后加入安全停靠和退让。这最后一轮方法在项目里叫 **D2**。它调整**什么时候经过这条路上的哪一点**，所以叫**路径—时间调速**。原路线和重物拖动的力位反馈继续使用。
 
 图中用 **α** 表示相对原定速度的倍数。**α = 1** 按原速度前进，**α = 0.3** 以原速度的三成前进，**α = 0** 停住，**α < 0** 沿原路线退回。“有界退让”指退回动作受速度和可行范围限制。
 
@@ -201,7 +189,7 @@ title: FR3 桌面重物拖动研究汇报
   <summary>播放晚启动横穿的并排回放（约 11 秒）</summary>
   <figure class="report-figure">
     <img src="assets/fr3-report/demos/d2-late-crossing.webp" width="964" height="460" loading="lazy" alt="同一晚启动横穿工况的仿真回放。左侧开环发生碰撞而终止，右侧 D2 沿轨退让并在障碍离开后继续前进。">
-    <figcaption>使用项目脚本重新运行 MuJoCo 生成，播放速度为 2 倍。左侧开环在碰撞时定格。右侧的速度倍率条先变为负值，障碍离开后恢复正值。</figcaption>
+    <figcaption>MuJoCo 仿真回放，播放速度为 2 倍。左侧在开环策略发生碰撞时定格。右侧的速度倍率先变为负值，障碍离开后恢复正值。</figcaption>
   </figure>
 </details>
 
@@ -263,17 +251,17 @@ title: FR3 桌面重物拖动研究汇报
 
 <details>
   <summary>早期轻载、连续关节规划与重物诊断</summary>
-  <p>轻载结果见 <code>drag_baseline/README.md</code>。五个复杂布局的关节规划与物理回放对照见 <code>drag_configuration_study/docs/IKLINK.md</code>、<code>drag_configuration_study/docs/PHYSICS_REPLAY.md</code> 和项目总览。3 kg 直线力控见 <code>heavy_drag_study/README.md</code>，早期分段窄门路线、自动路线和时序对照见 <code>OPTIMIZATION_PLAN.md</code>。图 1 为本报告绘制的原理示意，图 4 为早期直门试验的 Rerun 截图。</p>
+  <p>早期指标取自十障碍轻载演示、五布局关节规划对照、3 kg 直线力控和窄门配对试验的仿真记录。图 1 是关节姿态的原理示意，图 4 是早期直门受力试验的同步回放。</p>
 </details>
 
 <details>
   <summary>静态 Fix6 与新布局盲测</summary>
-  <p>来源为项目《FR3 桌面拖动实验：项目概况与优化方案》《FR3 拖动项目中文导读》及《项目阶段完善版》汇报中的仿真原图。服务器完整归档目录名为 <code>corridor_gate_planner_5b_fix6</code>，核心记录包括 <code>regression_gate_61.json</code>、<code>heldout_v3_summary.json</code>、<code>failure_trace_diagnostics.json</code> 和 <code>fine_dt_summary.json</code>。本页静态统计引自项目现存的归档复核说明。</p>
+  <p>静态统计来自对服务器实验归档的复核，包括经典窄门回归、新布局盲测、失败诊断和细步长复测。图 6 和图 7 展示对应的诊断曲线和盲测分布。</p>
 </details>
 
 <details>
   <summary>动态 D2 主对照、扰动与限幅试验</summary>
-  <p>图 8 至图 10 来自实验输出，表中数据对照了 <code>d2_ablation_v4_20261207/comparison.csv</code>、<code>d2_robustness_20261207/robustness_results.csv</code>、<code>d2_slew_ablation_20261208/slew_comparison.csv</code>。扰动试验的失败原因按原始评分字段记录。</p>
+  <p>图 8 至图 10 和表中数据来自四组策略对照、观测延迟与联合扰动测试，以及固定和自适应限幅的配对试验。扰动试验的失败原因按每次仿真的评分记录统计。</p>
 </details>
 
 <p class="back-top"><a href="#top">返回汇报首页 ↑</a></p>
