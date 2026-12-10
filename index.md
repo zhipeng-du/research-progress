@@ -5,7 +5,7 @@ title: FR3 桌面重物拖动研究汇报
 
 <header class="report-hero" id="top">
   <div>
-    <p class="hero-meta">组会研究汇报 · 2026 年 12 月 9 日</p>
+    <p class="hero-meta">组会研究汇报 · 2026 年 12 月 10 日更新</p>
     <h1><span>FR3 桌面</span><span>重物拖动</span></h1>
     <p class="hero-subtitle">用一台七关节机械臂和一只双指夹爪，把桌上的方块从起点拖到目标。汇报从仿真搭建和绕障讲起，逐步介绍重物通行、动态避让和真机准备。</p>
   </div>
@@ -29,6 +29,7 @@ title: FR3 桌面重物拖动研究汇报
   <a href="#static">重物过门</a>
   <a href="#dynamic">移动避障</a>
   <a href="#boundaries">能力边界</a>
+  <a href="#papers">方法与论文</a>
   <a href="#roadmap">目前进度</a>
   <a href="#evidence">实验来源</a>
 </nav>
@@ -50,6 +51,8 @@ title: FR3 桌面重物拖动研究汇报
   <a href="#dynamic"><strong>04 · 移动避障</strong><span>有障碍物突然横穿时，什么时候该停、什么时候该退？</span></a>
 </div>
 
+<p class="video-links"><strong>仿真视频</strong> <a href="#video-light">轻载十障碍</a> <a href="#video-heavy">3 kg 重物过窄门</a> <a href="#video-retreat">动态退让</a> <a href="#video-dwell">动态驻留</a></p>
+
 <h2 id="baseline">第一步 · 让轻载方块学会绕行</h2>
 
 先把问题限制为 **0.1 kg 方块、障碍物静止、方块朝向固定**。方块在桌面上只做平移，路线可以从桌面俯视图上理解。项目从空桌扩展到多障碍场景，默认演示用杯子、键盘等十个物体排成交错通道。规划器要找到一条能经过通道、并给夹持物体和机械臂留下空间的路线。
@@ -58,18 +61,45 @@ title: FR3 桌面重物拖动研究汇报
 
 默认十障碍轻载演示中，方块绕行约 **0.935 m**，到目标时相差 **2.112 mm**，没有非预期碰撞。旧版四个固定布局做过八对规划计时，BIT* 的首条可行路径耗时中位数为 **3.276 s**，RRT* 为 **5.213 s**。要求两者达到相同路径长度时，部分布局的快慢顺序会改变。
 
+<figure class="report-figure report-video" id="video-light">
+  <video controls playsinline preload="none" poster="assets/fr3-report/demos/static-ten-obstacles-cover.jpg" width="640" height="480" aria-label="静态十障碍走廊的轻载拖动回放">
+    <source src="assets/fr3-report/demos/static-ten-obstacles.mp4" type="video/mp4">
+    <a href="assets/fr3-report/demos/static-ten-obstacles.mp4">下载静态十障碍回放 MP4</a>
+  </video>
+  <figcaption><strong>视频 1 · 静态十障碍走廊。</strong> 由服务器保存的原始 MuJoCo 录像转换为 MP4。蓝色长方体保持原朝向，依次绕过交错摆放的杯子、键盘等物体，最后停到目标处。载荷为 0.1 kg，整段仿真约 48.8 s，视频以 2 倍速播放。</figcaption>
+</figure>
+
+<details>
+  <summary>查看十障碍走廊的俯视路线</summary>
+  <figure class="report-figure">
+    <a href="assets/fr3-report/source/static-ten-obstacles-map.png"><img src="assets/fr3-report/source/static-ten-obstacles-map.png" loading="lazy" alt="十个静止障碍的桌面布局以及实际复跑使用的 BIT* 绕行路线"></a>
+    <figcaption>服务器的原始俯视路线图与视频 1 来自同一次仿真。十个障碍中有九个距物体扫过的区域不到 8 cm。</figcaption>
+  </figure>
+</details>
+
 > **这一阶段得到什么。** 在轻载、固定朝向的条件下，建成了从场景配置、路线搜索到物理执行和结果记录的基础平台。接下来要检查，在夹爪沿这条路运动时，机械臂的其他关节能否一路跟上。
 
 <h2 id="configuration">第二步 · 从夹爪路线推算整只手臂怎样走</h2>
 
 同一个夹爪位置和朝向可以由多种关节角组合实现。例如，夹爪都对准桌上的同一点，肘部可以从不同方向绕过去。**构型**就是这一刻各关节角度的组合。已知夹爪目标、反过来求出各关节的角度，这一步叫**逆运动学**，常写作 **IK**。
 
-<figure class="report-figure concept-figure">
-  <a href="assets/fr3-report/source/ik-elbow-choices.png"><img src="assets/fr3-report/source/ik-elbow-choices.png" width="661" height="550" loading="lazy" alt="二维手臂示意。两个肘部姿态通向同一个夹爪目标，上方肘部碰障碍，下方绕行。"></a>
-  <figcaption><strong>图 1 · 同一夹爪目标的两种关节姿态。</strong> 用二维两段连杆说明选姿态的原因。FR3 实际有七个关节，项目会检查从一个姿态过渡到下一个姿态时，整只手臂是否连续并留有空间。</figcaption>
+<figure class="report-figure">
+  <a href="assets/fr3-report/source/ik-elbow-choices.png">
+    <picture>
+      <source media="(max-width: 600px)" srcset="assets/fr3-report/source/ik-elbow-choices-mobile.png" width="788" height="1267">
+      <img src="assets/fr3-report/source/ik-elbow-choices.png" width="1560" height="663" loading="lazy" alt="同一视角下的两张 FR3 仿真图。两种构型都用朝下的夹爪夹住桌面上同一个蓝色长方体，橙色的肘部分别向右和向左展开。">
+    </picture>
+  </a>
+  <figcaption><strong>图 1 · 同一夹爪目标，两种 FR3 构型。</strong> 用项目的七关节模型求出两组逆解，再从同一视角渲染。朝下的夹爪对准同一个蓝色长方体，两组解的夹爪中心相差不到 0.1 mm，朝向相差约 0.006°，橙色肘部的位置却相隔约 64 cm。沿路线选姿态时，需要给整条手臂留出空间。</figcaption>
 </figure>
 
 项目把夹爪要经过的地点排成一列，在每个地点准备若干可用的关节姿态，再检查相邻地点的姿态能否连起来。逐点贪心只按当前一步挑选。全路径选择会把后面的衔接一起算进去，以免前面选出的姿态进入死路。这里的**动态规划**是连接各步候选的计算方法，场景里的障碍物仍是静止的。 [IKLink 论文与项目页](https://graphics.cs.wisc.edu/Papers/2024/WSG24/)
+
+### 同一路线，怎样公平比较三种逆解策略？
+
+五组实验复用相同的 BIT* 路线、障碍布局、起始关节角、**9 mm** 路点间距和 **3 kg** 方块。单解法用上一个路点的关节角作为下一次求解的起点。逐点贪心和全路径选择使用同一批候选，因此能直接比较局部选择与整条路径选择的差别。
+
+项目参考 IKLink 的候选采样、相邻路点传播和动态规划。在这批 FR3 对照中，397 个路点各生成 **200 个原始候选**，随后检查关节范围、碰撞和路点之间的插值。IKLink 论文处理需要暂停跟踪并重新选择姿态的段落。本任务要求夹住方块一路拖动，实际执行只保留可以连续连通的关节序列。 [Wang、Sifferman 与 Gleicher，ICRA 2024](https://graphics.cs.wisc.edu/Papers/2024/WSG24/ICRA24_1139_FI.pdf)
 
 | 五个复杂布局使用同一批夹爪路线 | 几何检查通过 | 原接触设置下的物理回放通过 |
 | --- | ---: | ---: |
@@ -77,7 +107,24 @@ title: FR3 桌面重物拖动研究汇报
 | 每步从多个候选里就近挑选 | 4/5 | 0/4 |
 | 把整条路线的姿态一起选择 | **5/5** | **0/5** |
 
-几何检查在给定物体位置和朝向上判断能否通过。**物理回放**让夹爪按关节轨迹试拖一次，由仿真器计算接触和摩擦。全路径方法通过几何检查的五组回放中，有四组的方块撞到障碍，第五组拖到了路线末端，但方块的位置还差约 **30 mm**。方块会在夹爪中相对移动，这个量叫**夹持滑移**。后续固定这些关节轨迹，改用针对重物的仿真接触设置后，五组均达到当时的回放标准，说明接触建模会改变执行结果。
+<figure class="report-figure">
+  <a href="assets/fr3-report/source/iklink-server-comparison.png"><img src="assets/fr3-report/source/iklink-server-comparison.png" width="1800" height="1050" loading="lazy" alt="服务器原始 IKLink 对照图，按五个场景展示三种方法的几何与物理回放结果、关节总位移及用时"></a>
+  <figcaption><strong>服务器原始对照图。</strong> 左上看哪种方法能把关节姿态连成一条路线，右上看物体拖动回放。七障碍密集场景只有全路径选择通过几何检查。右下用对数刻度展示构型计算用时，便于同时看出单解的低成本和多候选搜索的开销。</figcaption>
+</figure>
+
+几个具体结果能说明全路径选择带来的收益和代价。在七障碍难例中，用同一批新候选，逐点贪心走到 **58/65** 个路点，全路径选择连通了 **65/65** 个路点。把候选预算降到每点 21 个时，全路径方法在该例只到 **50/65**。在新版和旧版都通过几何检查的四个布局里，候选生成、筛选、搜索与复核的合计用时中位数约为旧版的 **4.67 倍**。
+
+### 关节轨迹可行，为什么物体还是会碰？
+
+**物理回放**让夹爪沿既定关节轨迹试拖，由仿真器计算接触和摩擦。全路径方法通过几何检查的五组回放中，原接触设置下有四组的方块撞到障碍，另一个七障碍场景走完但离目标 **29.95 mm**。双指仍在接触方块，方块却在夹爪中相对移动了 **21.50–29.64 mm**。这个量叫**夹持滑移**，当时狭窄处的名义间距约 **12 mm**，滑移足以耗尽余量。
+
+| 固定同五条全路径关节轨迹 | 通过历史回放标准 | 最大平面滑移范围 |
+| --- | ---: | ---: |
+| 原接触设置 | 0/5 | 21.50–29.64 mm |
+| 只调整 MuJoCo 切向接触约束参数（`impratio=10`） | 5/5 | 4.57–4.80 mm |
+| 再调整桌面接触响应参数 | 5/5 | 4.54–4.83 mm |
+
+这三组对照采用同一关节轨迹、同一控制器，检验的是仿真接触参数的影响。历史回放要求桌面接触覆盖率至少 **90%**。给其中一例补上逐步受力记录后，位置控制的最低竖直夹爪力为 **−16.83 N**，桌面支撑最低为 **0 N**。这两项诊断引出了下一阶段的连续贴桌和竖直力控制。 [MuJoCo 接触参数说明](https://mujoco.readthedocs.io/en/3.3.7/XMLreference.html#option-impratio)
 
 <figure class="report-figure">
   <a href="assets/fr3-report/source/fr3-system-architecture.png"><img src="assets/fr3-report/source/fr3-system-architecture.png" width="3711" height="1206" loading="lazy" alt="项目系统架构，从场景输入依次进行物体 SE(2) 规划、连续逆解、轨迹时序和闭环执行"></a>
@@ -90,7 +137,22 @@ title: FR3 桌面重物拖动研究汇报
 
 把质量增至 **3 kg** 后，先在空桌上直拖 **5 cm**。桌面对方块向上的托力叫**承托力**。夹爪一边横向拖动，一边施加少量向上的力，可以减轻桌面的负担和滑动摩擦。夹爪向下压会让摩擦增大，向上拉得太多又可能使方块离桌。
 
-首轮默认设置中，固定夹爪高度、设定向上拉力为 3 牛顿（N）、设定为 5 N 的三组试验都未满足原验收标准。后来一组 +3 N 对照调整了接触模型参数、力反馈设置和运动用时，达到当时的验收要求。桌面承托力最小为 **25.68 N**，方块在夹爪中的最大滑移 **3.38 mm**，终点误差 **4.54 mm**。这次试验给出了可行的仿真条件，并提示接触、力控与运动节奏需要一起复核。
+| 3 kg 直拖 5 cm 的首轮对照 | 向下施力采样占比 | 最小桌面承托力 | 终点误差 | 当轮验收 |
+| --- | ---: | ---: | ---: | ---: |
+| 固定夹爪高度，默认接触设置 | 55.9% | 5.07 N | 3.35 mm | 未通过 |
+| 设定向上拉力为 3 N，默认接触设置 | 15.4% | 0 N | 5.12 mm | 未通过 |
+| 设定向上拉力为 5 N，默认接触设置 | 23.1% | 4.80 N | 5.13 mm | 未通过 |
+| 3 N 力反馈，调整接触响应、反馈设置和运动用时 | **0%** | **25.68 N** | **4.54 mm** | 通过 |
+
+<details>
+  <summary>查看首次重物力控的下压与承托对比图</summary>
+  <figure class="report-figure">
+    <a href="assets/fr3-report/source/static-force-pilot-comparison.png"><img src="assets/fr3-report/source/static-force-pilot-comparison.png" loading="lazy" alt="3 千克直拖试验四组设置的下压占比和最小桌面承托力对比"></a>
+    <figcaption>同一组中，下压占比与最小桌面承托力描述不同的受力问题。只看最低承托或只看终点误差，都可能漏掉异常。</figcaption>
+  </figure>
+</details>
+
+最后一组的最大三维滑移为 **3.38 mm**。这组同时改变了几个设置，因此支持的结论是已有一套能通过短直线仿真的组合。恢复原接触参数后，竖直下压重新出现，滑移约 **7.25 mm**，说明随后需要继续测接触模型和运动节奏的影响。
 
 ### 让方块在门前转身，再从一条路线推广到多种门向
 
@@ -99,7 +161,28 @@ title: FR3 桌面重物拖动研究汇报
   <figcaption><strong>图 3 · 为什么必须转向。</strong> 长方体长 120 mm、短边 60 mm。长边横对 90 mm 窄门时过不去。转正后要把夹爪也算进去，整套夹持组件约宽 84 mm，理想居中时离两侧门壁各约 3 mm。</figcaption>
 </figure>
 
-早期先按**绕行 → 门前转向 → 通过 → 门后转回**分段设计了一条路线，确认 3 kg 重物在十障碍场景里能通过窄门。一次代表性回放用时 **112.19 s**、无禁止接触，夹爪距门壁的最小侧向间距约 **3.54 mm**。后来在同一场景中自动找出的另一条路线用时 **55.04 s**，也没有碰撞，但过门时方块到物理门壁的最小盒间距仅 **0.135 mm**，低于这项研究拟定的 **1 mm** 方块净距目标。**净距**就是物体或指定部件离障碍物最近时还剩的空隙，报告时应明确量的是哪个部件。
+早期先按**绕行 → 门前转向 → 通过 → 门后转回**分段设计了一条路线，确认 3 kg 重物在十障碍场景里能通过窄门。随后在同一场景里让规划器自行选路。**净距**是指定部件离障碍物最近时的间隔，下表区分夹爪侧向间距与方块到门壁的距离。
+
+| 同一十障碍窄门场景 | 完成用时 | 禁止接触 | 过门余量 |
+| --- | ---: | ---: | --- |
+| 手工分段路线 | 112.19 s | 0 | 夹爪最小侧向间距 **3.54 mm**，最大三维滑移 **4.71 mm** |
+| 自动选出的早期路线 | 55.04 s | 0 | 方块到物理门壁最小盒间距 **0.135 mm**，低于拟定的 **1 mm** 方块净距目标 |
+
+<figure class="report-figure report-video" id="video-heavy">
+  <video controls playsinline preload="none" poster="assets/fr3-report/demos/server-heavy-ten-obstacles-cover.jpg" width="960" height="540" aria-label="3 kg 重物绕过十障碍并转向通过 90 毫米窄门的服务器原始姿态回放">
+    <source src="assets/fr3-report/demos/server-heavy-ten-obstacles.mp4" type="video/mp4">
+    <a href="assets/fr3-report/demos/server-heavy-ten-obstacles.mp4">下载重物窄门回放 MP4</a>
+  </video>
+  <figcaption><strong>视频 2 · 3 kg 重物通过复杂十障碍窄门。</strong> 用服务器记录的机械臂关节及方块位姿逐帧渲染，4 倍速。观察门前方块由 0° 转到约 90°，通过门后再转回。对应上表的手工分段路线。场景含八个原有桌面障碍和两块门壁。</figcaption>
+</figure>
+
+<details>
+  <summary>查看同一次重物过门的服务器原始测量曲线</summary>
+  <figure class="report-figure">
+    <a href="assets/fr3-report/source/server-staged-gate-traces.png"><img src="assets/fr3-report/source/server-staged-gate-traces.png" loading="lazy" alt="同一次服务器原始分段过门的物体偏航、夹爪竖直力与桌面承托时间曲线"></a>
+    <figcaption>阴影是夹持组件与门区纵向范围重叠的时段，约 <strong>51–65 s</strong>。夹爪竖直力低于 0 表示下压。视频展示了路径能走通，这组同步受力数据用来解释后来为什么还要加入竖直力反馈与承托保护。曲线为绘图降采样，性能统计仍按原始采样计算。</figcaption>
+  </figure>
+</details>
 
 <figure class="report-figure">
   <a href="assets/fr3-report/source/early-gate-replay.png"><img src="assets/fr3-report/source/early-gate-replay.png" width="3200" height="2000" loading="lazy" alt="早期直门受力对照的 Rerun 诊断界面，含机械臂画面和同步的力、滑移与间距曲线"></a>
@@ -115,7 +198,15 @@ title: FR3 桌面重物拖动研究汇报
 
 ### 从能走通改进到滑移、受力和定位都合格
 
-研究先做了同一路线有停顿和连续行进的配对试验。连续行进节省约 **23 s**，但十个配对工况的最大滑移都增加。随后分段调整速度，并加入**力位反馈**。意思是水平方向按实际位置偏差纠偏，竖直方向按力的测量值调整上提量。后来采用 **+5 N** 作为向上力目标，一旦判断桌面支撑过低，就减小上提指令。
+在同一条平滑路线上，我们保留起点扰动，分别测试中途分段停顿（A′）和连续行进（B）。B 节省约 **23 s**，十个配对工况的最大滑移却都增加。因此后续先按入门、门内、出门分段限制速度，再加入**力位反馈**：横向用物体的估计位置纠偏，竖直方向向 **+5 N** 上提力目标调节，发现桌面承托过低就逐步减小上提。
+
+| 重物静态阶段 | 主要改动 | 支撑结果 |
+| --- | --- | --- |
+| 经典窄门控制定型 | 入门和出门采用分段速度，加入物体位置闭环及桌面承托保护 | 经典窄门回归 **61/61**。当时最坏滑移 **4.761 mm**、最长连续下压 **7.0 ms** |
+| 跨布局前的敏感性试验（5A） | 固定控制器，改变桌面和指垫接触、重量、净距及观测误差 | 单因素 **41/53**，组合扰动 **24/40**。组合试验全部到达且无禁止接触，超限集中在滑移与下压占比 |
+| 首次自动跨布局（5B） | 自动选平面位置和偏航角路径，再做连续逆解 | 第一次新布局盲测 **9/50**。暴露了夹爪宽度建模、关节摩擦和时序衔接问题 |
+| 第一轮修复（5B-Fix） | 校正手指收拢状态的几何宽度，补偿关节干摩擦并改善分段 | 第一批 50 组复测由 **9/50 到 36/50**。新抽取的 v2 也通过 **36/50**，两组数字对应不同布局 |
+| 定位残余受力脉冲（Fix2–Fix5） | 依次检查起步纠偏、摩擦补偿方向、停驻后的力积分恢复与增益范围 | Fix3 一个旧难例连续下压 **91 ms**。Fix4 缩到 **5–6 ms**，但经典严格回归仍有一个工况 **11 ms** 超限 |
 
 **Fix6** 是这轮静态规划和控制迭代后冻结的版本名。它让转向起步的纠偏逐渐加入，按向上或向下的影响调节摩擦补偿，并在停驻时关掉与运动有关的补偿。这里的“冻结”是先确定配置，再抽取新场景检验，可避免用盲测结果反复调参。
 
@@ -157,12 +248,25 @@ title: FR3 桌面重物拖动研究汇报
 
 ### 如何决定继续、停靠或退让
 
-| 计算环节 | 当前实现 |
-| --- | --- |
-| 预测移动障碍 | 用当前收到的位置和速度推测它短时间内会去哪儿。预测得越远，预留空间越大 |
-| 找到可通行的时间 | 每 200 ms 重新计算哪些路段在什么时刻能走，并限制速度改变得有多快 |
-| 检查停车位置 | 根据当前预测，检查能否在该位置制动停稳并避开障碍物的后续移动范围 |
-| 执行退让与恢复 | 原地等待会被挡住时，沿走过的路线退离冲突区，留出空间后再前进 |
+1. **确定静态路线。** 使用静态阶段已验证的方块位置、朝向、连续关节轨迹和分段时序。把沿该轨迹的位置记作 `s`，把未来时刻记作 `t`。横向运动、竖直力目标和桌面承托保护继续由 Fix6 执行。
+2. **预测障碍会占据哪些位置。** 使用已经到达的最近观测作恒速预测，每往未来多预测一段，就按运动方向扩大障碍占用范围。对物块、夹爪和连杆分别计算预测间距。规划参数中，夹持组件和臂体的动态障碍裕度分别为 **8 mm**、**15 mm**。仿真结束后按实际状态另行测量最小距离。
+3. **在路径与时间网格上选择速度。** 每 **200 ms** 更新一次，在 **8 s** 的预测窗口找可行的前进、低速、等待或回退序列。网格节点同时考虑位置、时刻和速度倍率，边上约束倍率变化。代价兼顾前进进度、间距、速度变化、停起和回退成本。
+4. **检查能停在哪儿，再执行下一段。** 候选计划必须能制动，并在额外 **2.4 s** 的检查窗口内保持该停靠位置满足预测间距。若原地等会遇到碰撞，完整方法允许沿已通过的路线有限回退，然后重新计划。这个检查依赖当前的障碍预测，感知延迟和突然变速都可能压缩实际余量。
+
+<figure class="report-figure concept-figure">
+  <a href="assets/fr3-report/source/path-time-explainer.png"><img src="assets/fr3-report/source/path-time-explainer.png" loading="lazy" alt="路径与时间的示意图。原速轨迹穿过障碍占用区，调整后可以先退让、停靠，再恢复前进。"></a>
+  <figcaption>为什么提前减速或退让有效。时间向右，沿参考路线前进时曲线向上。阴影是障碍占用的路段和时刻，水平段表示停靠，下降段表示沿原路线退回。示意图用于读懂方法，逐次仿真曲线见图 8。</figcaption>
+</figure>
+
+### 每类场景检验什么？
+
+| 场景 | 机械臂要应对的变化 | 主要观察 |
+| --- | --- | --- |
+| S1 · 横穿 | 障碍提前横穿，或在方块接近门前、门后时才启动 | 提前发现时能否低速通过，启动太晚时能否退到安全位置 |
+| S2 · 驻留 | 障碍移入门口或出口，短暂停留后再离开 | 停靠位置是否可保持，离开后能否平稳恢复 |
+| S5 · 突冲和折返 | 障碍加速穿越或转向二次横穿，偏离恒速预测 | 预测偏差如何影响净距、停起次数和退让 |
+
+主对照的 10 组动态工况来自这三类。长时间堵死原通道和专门撞向肘部的高位障碍分别对应后续的 D3 换路和 D4 构型避障。
 
 ### 同一批动态工况的四组对照
 
@@ -185,13 +289,21 @@ title: FR3 桌面重物拖动研究汇报
 - **早预警横穿（`S1_creep_01`）。** A3′ 中途停顿一次，用时 **46.92 s**。A3 连续低速前行 **4.645 s**，没有停顿或退让，用时 **46.39 s**。
 - **晚启动横穿（`S1_post_cross_02`）。** 移动障碍启动时，原地停车会留在其扫掠范围内。A3 沿原路径退让 **3.273 s**，随后恢复前进，在 **48.64 s** 完成。五组晚启动横穿或驻留工况中，A3′ 有四组碰撞和一组被保护中止，A3 全部通过。
 
-<details class="demo">
-  <summary>播放晚启动横穿的并排回放（约 11 秒）</summary>
-  <figure class="report-figure">
-    <img src="assets/fr3-report/demos/d2-late-crossing.webp" width="964" height="460" loading="lazy" alt="同一晚启动横穿工况的仿真回放。左侧开环发生碰撞而终止，右侧 D2 沿轨退让并在障碍离开后继续前进。">
-    <figcaption>MuJoCo 仿真回放，播放速度为 2 倍。左侧在开环策略发生碰撞时定格。右侧的速度倍率先变为负值，障碍离开后恢复正值。</figcaption>
-  </figure>
-</details>
+<figure class="report-figure report-video" id="video-retreat">
+  <video controls playsinline preload="none" poster="assets/fr3-report/demos/d2-late-crossing-cover.jpg" width="964" height="460" aria-label="动态障碍晚启动横穿，开环碰撞与 D2 有界退让的并排回放">
+    <source src="assets/fr3-report/demos/d2-late-crossing.mp4" type="video/mp4">
+    <a href="assets/fr3-report/demos/d2-late-crossing.mp4">下载晚启动横穿回放 MP4</a>
+  </video>
+  <figcaption><strong>视频 3 · 晚启动横穿。</strong> 左侧在开环策略发生碰撞时定格。右侧的速度倍率先变为负值，障碍离开后恢复为正。由 MuJoCo 复跑片段转换为 MP4，2 倍速。</figcaption>
+</figure>
+
+<figure class="report-figure report-video" id="video-dwell">
+  <video controls playsinline preload="none" poster="assets/fr3-report/demos/d2-dwell-cover.jpg" width="1124" height="520" aria-label="动态障碍门后短时驻留，开环与 D2 等待后恢复的并排回放">
+    <source src="assets/fr3-report/demos/d2-dwell.mp4" type="video/mp4">
+    <a href="assets/fr3-report/demos/d2-dwell.mp4">下载门后驻留回放 MP4</a>
+  </video>
+  <figcaption><strong>视频 4 · 门后驻留。</strong> 观察右侧 D2 如何为横向障碍留出停靠空间，障碍撤离后再拖动。片段取自 `S2_post_dwell_02` 的 MuJoCo 复跑，2 倍速。</figcaption>
+</figure>
 
 <h2 id="boundaries">时延、扰动与能力边界</h2>
 
@@ -219,6 +331,15 @@ title: FR3 桌面重物拖动研究汇报
 </figure>
 
 零延迟的 **10 组配对试验**中，两个版本均通过且无碰撞。自适应版本将最小净距从 **4.603 提升至 5.338 mm**，最大下压占比由 **0.1240% 降至 0.1019%**。两种策略在 **100 和 150 ms** 两档各仍有一组碰撞。当前收益主要体现在低延迟条件下的净距与下压指标。
+
+<h2 id="papers">方法与参考论文</h2>
+
+| 研究问题 | 论文里的方法 | 在本项目中的具体用途 |
+| --- | --- | --- |
+| 物体怎样绕开静止障碍 | **RRT\*** 通过增量采样和重连改进路线，**BIT\*** 分批采样并优先搜索更有希望的连接 | 在固定朝向的平面绕障试验中比较两种方法。重物过门阶段用 BIT* 在平面位置和偏航角上搜索，使方块能在门前转向。 [RRT* 原始论文](https://arxiv.org/abs/1105.1186) · [BIT* 原始论文](https://arxiv.org/abs/1405.5848) |
+| 同一夹爪路径怎样选关节姿态 | Wang 等的 **IKLink** 为每个末端路点建立多解候选，再用图搜索减少重构次数 | 参考候选采样、传播和全路径选择，保留可连续夹持的关节连接，并用物理回放检验接触。 [IKLink，ICRA 2024](https://graphics.cs.wisc.edu/Papers/2024/WSG24/ICRA24_1139_FI.pdf) |
+| 走法已经确定，什么时候走 | Kant 与 Zucker 将静态路线规划和沿路线的速度规划分开处理 | D2 固定几何路线和关节序列，每次更新仅选择沿路径的速度，含停靠和有限退让。 [Path–Velocity Decomposition，IJRR 1986](https://doi.org/10.1177/027836498600500304) |
+| 短时计划结束时停在哪里 | Agrawal 等的 **gatekeeper** 验证候选动作及其后的备份轨迹，再提交可执行计划 | D2 用有限窗口检查候选动作能否制动并停稳。这个检查借鉴了安排后备动作的思路。 [gatekeeper，IEEE T-RO](https://arxiv.org/abs/2211.14361) |
 
 <h2 id="roadmap">目前进度与下一步</h2>
 
@@ -251,7 +372,7 @@ title: FR3 桌面重物拖动研究汇报
 
 <details>
   <summary>早期轻载、连续关节规划与重物诊断</summary>
-  <p>早期指标取自十障碍轻载演示、五布局关节规划对照、3 kg 直线力控和窄门配对试验的仿真记录。图 1 是关节姿态的原理示意，图 4 是早期直门受力试验的同步回放。</p>
+  <p>视频 1 及对应俯视图来自服务器的轻载基线归档。图 1 来自项目的 FR3 仿真模型，两组关节角由项目的逆运动学求解器计算。IKLink 的对照图来自服务器的五布局实验。视频 2 与同步测量图使用同一服务器分段过门记录，含 56,096 个仿真采样。图 4 是早期直门受力试验的同步回放。</p>
 </details>
 
 <details>
@@ -261,7 +382,7 @@ title: FR3 桌面重物拖动研究汇报
 
 <details>
   <summary>动态 D2 主对照、扰动与限幅试验</summary>
-  <p>图 8 至图 10 和表中数据来自四组策略对照、观测延迟与联合扰动测试，以及固定和自适应限幅的配对试验。扰动试验的失败原因按每次仿真的评分记录统计。</p>
+  <p>图 8 至图 10 和表中数据来自四组策略对照、观测延迟与联合扰动测试，以及固定和自适应限幅的配对试验。扰动试验的失败原因按每次仿真的评分记录统计。视频 3 和视频 4 是对应场景的 MuJoCo 复跑片段。</p>
 </details>
 
 <p class="back-top"><a href="#top">返回汇报首页 ↑</a></p>
