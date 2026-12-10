@@ -57,7 +57,7 @@ title: FR3 桌面重物拖动研究汇报
 
 先把问题限制为 **0.1 kg 方块、障碍物静止、方块朝向固定**。方块在桌面上只做平移，路线可以从桌面俯视图上理解。项目从空桌扩展到多障碍场景，默认演示用杯子、键盘等十个物体排成交错通道。规划器要找到一条能经过通道、并给夹持物体和机械臂留下空间的路线。
 
-这里的 **RRT\*** 和 **BIT\*** 都是从许多候选位置里找路线的方法。RRT* 逐步向空间中长出一棵路线树，BIT* 分批取样，优先检查更有希望的连接。项目保留两种算法作对照，并用相同的几何检查验证候选路线。 [RRT* 原始论文](https://arxiv.org/abs/1105.1186) · [BIT* 原始论文](https://arxiv.org/abs/1405.5848)
+这里的 **RRT\*** 和 **BIT\*** 都是从许多候选位置里找路线的方法。RRT* 逐步向空间中长出一棵路线树，BIT* 分批取样，优先检查更有希望的连接。项目保留两种算法作对照，并用相同的几何检查验证候选路线。 [看两种方法的论文对照](#paper-sampling)
 
 默认十障碍轻载演示中，方块绕行约 **0.935 m**，到目标时相差 **2.112 mm**，没有非预期碰撞。旧版四个固定布局做过八对规划计时，BIT* 的首条可行路径耗时中位数为 **3.276 s**，RRT* 为 **5.213 s**。要求两者达到相同路径长度时，部分布局的快慢顺序会改变。
 
@@ -93,7 +93,7 @@ title: FR3 桌面重物拖动研究汇报
   <figcaption><strong>图 1 · 同一夹爪目标，两种 FR3 构型。</strong> 用项目的七关节模型求出两组逆解，再从同一视角渲染。朝下的夹爪对准同一个蓝色长方体，两组解的夹爪中心相差不到 0.1 mm，朝向相差约 0.006°，橙色肘部的位置却相隔约 64 cm。沿路线选姿态时，需要给整条手臂留出空间。</figcaption>
 </figure>
 
-项目把夹爪要经过的地点排成一列，在每个地点准备若干可用的关节姿态，再检查相邻地点的姿态能否连起来。逐点贪心只按当前一步挑选。全路径选择会把后面的衔接一起算进去，以免前面选出的姿态进入死路。这里的**动态规划**是连接各步候选的计算方法，场景里的障碍物仍是静止的。 [IKLink 论文与项目页](https://graphics.cs.wisc.edu/Papers/2024/WSG24/)
+项目把夹爪要经过的地点排成一列，在每个地点准备若干可用的关节姿态，再检查相邻地点的姿态能否连起来。逐点贪心只按当前一步挑选。全路径选择会把后面的衔接一起算进去，以免前面选出的姿态进入死路。这里的**动态规划**是连接各步候选的计算方法，场景里的障碍物仍是静止的。 [看 IKLink 的候选图](#paper-iklink)
 
 ### 同一路线，怎样公平比较三种逆解策略？
 
@@ -242,7 +242,7 @@ title: FR3 桌面重物拖动研究汇报
 
 想象方块正被拖向窄门，此时另一个物体从侧面横穿。只要提前慢一点，方块就可以等它过去再进入门口。若障碍物启动较晚、正要经过方块的现有位置，机械臂可能需要先把方块沿刚走过的路拉回一小段。
 
-动态试验先让障碍物横穿或短暂停留，再验证沿原路线提前调速，最后加入安全停靠和退让。这最后一轮方法在项目里叫 **D2**。它调整**什么时候经过这条路上的哪一点**，所以叫**路径—时间调速**。原路线和重物拖动的力位反馈继续使用。
+动态试验先让障碍物横穿或短暂停留，再验证沿原路线提前调速，最后加入安全停靠和退让。这最后一轮方法在项目里叫 **D2**。它调整**什么时候经过这条路上的哪一点**，所以叫**路径—时间调速**。原路线和重物拖动的力位反馈继续使用。 [看路径—速度分解](#paper-path-velocity) · [看后备轨迹验证](#paper-gatekeeper)
 
 图中用 **α** 表示相对原定速度的倍数。**α = 1** 按原速度前进，**α = 0.3** 以原速度的三成前进，**α = 0** 停住，**α < 0** 沿原路线退回。“有界退让”指退回动作受速度和可行范围限制。
 
@@ -334,12 +334,121 @@ title: FR3 桌面重物拖动研究汇报
 
 <h2 id="papers">方法与参考论文</h2>
 
-| 研究问题 | 论文里的方法 | 在本项目中的具体用途 |
-| --- | --- | --- |
-| 物体怎样绕开静止障碍 | **RRT\*** 通过增量采样和重连改进路线，**BIT\*** 分批采样并优先搜索更有希望的连接 | 在固定朝向的平面绕障试验中比较两种方法。重物过门阶段用 BIT* 在平面位置和偏航角上搜索，使方块能在门前转向。 [RRT* 原始论文](https://arxiv.org/abs/1105.1186) · [BIT* 原始论文](https://arxiv.org/abs/1405.5848) |
-| 同一夹爪路径怎样选关节姿态 | Wang 等的 **IKLink** 为每个末端路点建立多解候选，再用图搜索减少重构次数 | 参考候选采样、传播和全路径选择，保留可连续夹持的关节连接，并用物理回放检验接触。 [IKLink，ICRA 2024](https://graphics.cs.wisc.edu/Papers/2024/WSG24/ICRA24_1139_FI.pdf) |
-| 走法已经确定，什么时候走 | Kant 与 Zucker 将静态路线规划和沿路线的速度规划分开处理 | D2 固定几何路线和关节序列，每次更新仅选择沿路径的速度，含停靠和有限退让。 [Path–Velocity Decomposition，IJRR 1986](https://doi.org/10.1177/027836498600500304) |
-| 短时计划结束时停在哪里 | Agrawal 等的 **gatekeeper** 验证候选动作及其后的备份轨迹，再提交可执行计划 | D2 用有限窗口检查候选动作能否制动并停稳。这个检查借鉴了安排后备动作的思路。 [gatekeeper，IEEE T-RO](https://arxiv.org/abs/2211.14361) |
+<nav class="paper-nav" aria-label="论文导读">
+  <a href="#paper-sampling">RRT* 与 BIT*</a>
+  <a href="#paper-iklink">IKLink</a>
+  <a href="#paper-path-velocity">路径—速度分解</a>
+  <a href="#paper-gatekeeper">gatekeeper</a>
+</nav>
+
+<article class="paper-slide" id="paper-sampling" aria-labelledby="paper-sampling-title">
+  <header>
+    <h3 id="paper-sampling-title">RRT* 与 BIT* 怎样找到绕障路线</h3>
+  </header>
+  <div class="paper-slide-body">
+    <figure class="paper-visual">
+      <a href="assets/fr3-report/source/paper-sampling.png"><img src="assets/fr3-report/source/paper-sampling.png" width="1650" height="930" loading="lazy" alt="同一个起点、目标和障碍下，左图的 RRT* 加入新节点并替换旧连接，右图的 BIT* 在一批候选边里优先检查估计代价较小的边。"></a>
+      <figcaption>在同一个绕障问题中，左图的蓝色路线利用一个新样本缩短了已有路径。右图的绿色箭头表示在这批样本中优先检查的连接。</figcaption>
+    </figure>
+    <div class="paper-notes">
+      <section>
+        <h4>论文方法</h4>
+        <p><strong>RRT*</strong> 逐个加入新样本，在附近寻找总代价较小的可行连接。如果附近旧节点经新节点到达更省，就替换旧连接。</p>
+        <p><strong>BIT*</strong> 将一批样本组成候选连接图。它用到达该边和继续到终点的代价估计安排检查次序，优先验证有希望改善当前路线的边。</p>
+      </section>
+      <section>
+        <h4>与本项目的关系</h4>
+        <p>轻载试验使用相同布局和碰撞检查比较两者。旧布局的 8 组配对里，BIT* 首条经验证路径的耗时降幅中位数为 <strong>33.68%</strong>，路径长度增幅中位数为 <strong>5.35%</strong>。重物过门时，BIT* 同时搜索方块的位置和朝向，决定在哪里转身。</p>
+        <p class="paper-experiment"><a href="#baseline">看轻载绕障对照</a> · <a href="#static">看重物转向过门</a></p>
+      </section>
+    </div>
+  </div>
+  <footer class="paper-sources">
+    <p>Karaman 与 Frazzoli · IJRR 2011 · <a href="https://arxiv.org/abs/1105.1186">Sampling-based Algorithms for Optimal Motion Planning</a></p>
+    <p>Gammell、Srinivasa 与 Barfoot · ICRA 2015 · <a href="https://arxiv.org/abs/1405.5848">Batch Informed Trees (BIT*): Sampling-based Optimal Planning via the Heuristically Guided Search of Implicit Random Geometric Graphs</a></p>
+  </footer>
+</article>
+
+<article class="paper-slide" id="paper-iklink" aria-labelledby="paper-iklink-title">
+  <header>
+    <h3 id="paper-iklink-title">IKLink 用候选逆解图连接整条关节轨迹</h3>
+    <p>IKLink: End-Effector Trajectory Tracking with Minimal Reconfigurations</p>
+  </header>
+  <div class="paper-slide-body">
+    <figure class="paper-visual">
+      <a href="assets/fr3-report/source/paper-iklink.png"><img src="assets/fr3-report/source/paper-iklink.png" width="1650" height="930" loading="lazy" alt="上方是固定的四个夹爪路点，下方每列是该点的关节姿态候选。绿色路径连续连到最后一列，灰色上支在第三列后遇到断点。"></a>
+      <figcaption>上排是夹爪要经过的路点，下排每列是同一个路点可用的关节姿态。此例中，上方分支走到第三列后接不上，绿色分支能一路连到终点。</figcaption>
+    </figure>
+    <div class="paper-notes">
+      <section>
+        <h4>论文方法</h4>
+        <p>用上一点的解作为起点求下一点的逆解，合并相近的关节姿态，再用随机初值补出不同候选。动态规划在这张分层图里选择整条关节轨迹，优先减少<strong>重构</strong>次数。一次重构就是临时离开参考轨迹，换一组关节姿态后再回来继续跟踪。</p>
+      </section>
+      <section>
+        <h4>与本项目的关系</h4>
+        <p>FR3 借用候选生成和全路径搜索，对相邻逆解之间的运动检查关节速度、夹爪偏差和碰撞。实际拖动全程保持同一次抓取，因此选出的关节序列必须连续。五个复杂场景中，全路径方法的几何检查通过 <strong>5/5</strong>，随后另做接触回放检查方块滑移。</p>
+        <p class="paper-experiment"><a href="#configuration">看单解、贪心与全路径对照</a></p>
+      </section>
+    </div>
+  </div>
+  <footer class="paper-sources">
+    <p>Wang、Sifferman 与 Gleicher · ICRA 2024 · <a href="https://graphics.cs.wisc.edu/Papers/2024/WSG24/ICRA24_1139_FI.pdf">IKLink 原文</a></p>
+  </footer>
+</article>
+
+<article class="paper-slide" id="paper-path-velocity" aria-labelledby="paper-path-velocity-title">
+  <header>
+    <h3 id="paper-path-velocity-title">路径—速度分解先定路线，再定通过时刻</h3>
+    <p>Toward Efficient Trajectory Planning: The Path-Velocity Decomposition</p>
+  </header>
+  <div class="paper-slide-body">
+    <figure class="paper-visual">
+      <a href="assets/fr3-report/source/paper-path-velocity.png"><img src="assets/fr3-report/source/paper-path-velocity.png" width="1650" height="930" loading="lazy" alt="左图是绕过静止障碍的同一条路线，右图横轴是时间、纵轴是路径进度。原速虚线穿过橙色占用区，调整后先等待，再从占用区右侧经过。"></a>
+      <figcaption>橙色区域同时表示某一段路和障碍占据它的那段时间。绿色曲线的水平段表示停在原处，等横穿障碍离开后再前进。</figcaption>
+    </figure>
+    <div class="paper-notes">
+      <section>
+        <h4>论文方法</h4>
+        <p>先绕开静止障碍，得到一条几何路线，再决定沿着路线前进的速度。给定路线后，移动障碍的影响可以画成<strong>路段与时刻的组合</strong>。速度规划让机器人在障碍经过之前或之后通过该路段。</p>
+      </section>
+      <section>
+        <h4>与本项目的关系</h4>
+        <p>D2 复用静态阶段得到的方块位置、朝向和关节序列。每 <strong>200 ms</strong> 按最新可用的障碍观测重新计算速度，可以提前低速通过、等待，或沿已走过的路线有限退让。</p>
+        <p class="paper-experiment"><a href="#dynamic">看 D2 的路径—时间调速</a></p>
+      </section>
+    </div>
+  </div>
+  <footer class="paper-sources">
+    <p>Kant 与 Zucker · IJRR 1986 · <a href="https://journals.sagepub.com/doi/10.1177/027836498600500304">路径—速度分解原文</a></p>
+  </footer>
+</article>
+
+<article class="paper-slide" id="paper-gatekeeper" aria-labelledby="paper-gatekeeper-title">
+  <header>
+    <h3 id="paper-gatekeeper-title">gatekeeper 让候选计划先通过后备轨迹验证</h3>
+    <p>gatekeeper: Online Safety Verification and Control for Nonlinear Systems in Dynamic Environments</p>
+  </header>
+  <div class="paper-slide-body">
+    <figure class="paper-visual">
+      <a href="assets/fr3-report/source/paper-gatekeeper.png"><img src="assets/fr3-report/source/paper-gatekeeper.png" width="1650" height="930" loading="lazy" alt="论文的 gatekeeper 流程。把跟踪段与后备段拼起来，检查窗口内约束和末端的后备安全集合。通过就提交新轨迹，否则保留先前已验证的轨迹。"></a>
+      <figcaption>论文要求候选轨迹既能安全走完整个验证窗口，也能到达后备控制可以继续维持安全的状态。</figcaption>
+    </figure>
+    <div class="paper-notes">
+      <section>
+        <h4>论文方法</h4>
+        <p>把拟执行的参考轨迹跟踪段和后备控制拼起来，用系统模型向前推演。通过检查才提交。若无法找到合格的候选，就继续执行上一条已验证的轨迹。</p>
+      </section>
+      <section>
+        <h4>与本项目的关系</h4>
+        <p>D2 借用「先确认能停，再执行」的思路。在 <strong>8 s</strong> 主规划窗口末端接一段 <strong>2.4 s</strong> 的检查窗口，核对减速过程中和停车后的预测净距。原地无法保持时，可尝试沿参考路线退让。结论适用于这一有限预测窗口和仿真工况。</p>
+        <p class="paper-experiment"><a href="#video-dwell">看停靠后恢复</a> · <a href="#video-retreat">看沿原路退让</a></p>
+      </section>
+    </div>
+  </div>
+  <footer class="paper-sources">
+    <p>Agrawal、Chen 与 Panagou · IEEE T-RO 2024 · <a href="https://arxiv.org/abs/2211.14361">gatekeeper 原文</a></p>
+  </footer>
+</article>
 
 <h2 id="roadmap">目前进度与下一步</h2>
 
