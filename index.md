@@ -51,7 +51,7 @@ title: FR3 桌面重物拖动研究汇报
   <a href="#dynamic"><strong>04 · 移动避障</strong><span>有障碍物突然横穿时，什么时候该停、什么时候该退？</span></a>
 </div>
 
-<p class="video-links"><strong>仿真视频</strong> <a href="#video-light">轻载十障碍</a> <a href="#video-heavy">3 kg 重物过窄门</a> <a href="#video-retreat">横穿时退让</a> <a href="#video-dwell">堵路时等待</a></p>
+<p class="video-links"><strong>仿真视频</strong> <a href="#video-light">轻载十障碍</a> <a href="#video-light-complex">四障碍复杂布局</a> <a href="#video-heavy">3 kg 重物过窄门</a> <a href="#video-retreat">横穿时退让</a> <a href="#video-dwell">堵路时等待</a></p>
 
 <h2 id="baseline">第一步 · 让轻载方块学会绕行</h2>
 
@@ -76,6 +76,14 @@ title: FR3 桌面重物拖动研究汇报
     <figcaption>服务器的原始俯视路线图与视频 1 来自同一次仿真。十个障碍中有九个距物体扫过的区域不到 8 cm。</figcaption>
   </figure>
 </details>
+
+<figure class="report-figure report-video" id="video-light-complex">
+  <video controls playsinline preload="none" poster="assets/fr3-report/demos/light-complex-benchmark-cover.jpg" width="640" height="480" aria-label="FR3 机械臂在四个静止障碍的桌面上绕开挡路的物体，把蓝色方块拖到目标">
+    <source src="assets/fr3-report/demos/light-complex-benchmark.mp4" type="video/mp4">
+    <a href="assets/fr3-report/demos/light-complex-benchmark.mp4">下载四障碍复杂布局回放 MP4</a>
+  </video>
+  <figcaption><strong>补充视频 · 四障碍复杂布局。</strong> 桌面上放有钟、玩具椅、手机和键盘。起点与终点之间的直线路径通不过碰撞检查，因此用 RRT* 为 0.1 kg 方块规划约 <strong>0.594 m</strong> 的绕行路线。按归档布局和原参数在 MuJoCo 中复跑，终点误差约 <strong>1.44 mm</strong>，没有非预期碰撞。归档用随机种子 23 选定此布局，视频约 2 倍速。</figcaption>
+</figure>
 
 > **这一阶段得到什么。** 在轻载、固定朝向的条件下，建成了从场景配置、路线搜索到物理执行和结果记录的基础平台。接下来要检查，在夹爪沿这条路运动时，机械臂的其他关节能否一路跟上。
 
@@ -481,7 +489,7 @@ title: FR3 桌面重物拖动研究汇报
 
 <details>
   <summary>早期轻载、连续关节规划与重物诊断</summary>
-  <p>视频 1 及对应俯视图来自服务器的轻载基线归档。图 1 来自项目的 FR3 仿真模型，两组关节角由项目的逆运动学求解器计算。IKLink 的对照图来自服务器的五布局实验。视频 2 与同步测量图使用同一服务器分段过门记录，含 56,096 个仿真采样。图 4 是早期直门受力试验的同步回放。</p>
+  <p>视频 1 及对应俯视图来自服务器的轻载基线归档。四障碍补充视频用归档布局复跑，并与服务器原始指标核对路线长度和终点误差。图 1 来自项目的 FR3 仿真模型，两组关节角由项目的逆运动学求解器计算。IKLink 的对照图来自服务器的五布局实验。视频 2 与同步测量图使用同一服务器分段过门记录，含 56,096 个仿真采样。图 4 是早期直门受力试验的同步回放。</p>
 </details>
 
 <details>
